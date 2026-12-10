@@ -373,11 +373,20 @@ func basenameOf(input json.RawMessage) string {
 	return filepath.Base(in.FilePath)
 }
 
+// firstLine is the first line of s, as one row can draw it: a lone "\r"
+// ends a line too, and any other control character — a tab, a backspace —
+// is a space, since a row is measured in cells and a terminal moves its
+// cursor on these instead of drawing a cell.
 func firstLine(s string) string {
-	if i := strings.IndexByte(s, '\n'); i >= 0 {
+	if i := strings.IndexAny(s, "\r\n"); i >= 0 {
 		s = s[:i]
 	}
-	return strings.TrimSpace(s)
+	return strings.TrimSpace(strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7f || r >= 0x80 && r <= 0x9f {
+			return ' '
+		}
+		return r
+	}, s))
 }
 
 func firstWord(s string) string {

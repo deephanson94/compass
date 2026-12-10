@@ -1379,3 +1379,27 @@ func TestASubagentHandBackClosesItsLaneAndIsNoPrompt(t *testing.T) {
 		t.Errorf("after the launch: %+v, want an open lane that knows its agent", tr.Branches[0])
 	}
 }
+
+// A slash command's args are what was typed after it, pasted brief and all:
+// the prompt is their first line, as a typed prompt's is. The newline used
+// to reach the card row and split it across two terminal lines.
+func TestASlashCommandWithAMultiLineBriefIsOneLine(t *testing.T) {
+	tr := segment(prompt(1*time.Minute, "<command-name>/kickoff</command-name>\n"+
+		"            <command-args>qwen3vl\n\nGoal: find the optimisation gap</command-args>"))
+	if len(tr.Prompts) != 1 {
+		t.Fatalf("got %d prompts, want 1", len(tr.Prompts))
+	}
+	if want := "/kickoff qwen3vl"; tr.Prompts[0].Text != want {
+		t.Errorf("prompt = %q, want %q", tr.Prompts[0].Text, want)
+	}
+}
+
+func TestAPromptWithALoneCarriageReturnIsOneLine(t *testing.T) {
+	tr := segment(prompt(1*time.Minute, "fix the auth tests\rand the docs"), prompt(2*time.Minute, "a\tb"))
+	if got := tr.Prompts[0].Text; got != "fix the auth tests" {
+		t.Errorf("prompt = %q, want the line before the \\r", got)
+	}
+	if got := tr.Prompts[1].Text; got != "a b" {
+		t.Errorf("prompt = %q, want the tab as a space", got)
+	}
+}

@@ -980,3 +980,37 @@ func TestPinFirstPutsTheCardAtTheFront(t *testing.T) {
 		t.Fatalf("P on the first card: pins %q, note %q", m.pins, m.note)
 	}
 }
+
+// A prompt that carries a line break — a kickoff with a pasted brief, text
+// with a lone "\r" — is still one row of the card. lipgloss measures "\n"
+// and "\r" as zero cells, so the row was padded as if it fit and the
+// terminal then broke it: the rest of the prompt was drawn at column 0,
+// outside the card's border, and the band of cards tore at that line.
+func TestAPromptWithALineBreakStaysInsideItsCard(t *testing.T) {
+	withCards(t)
+	m := sceneModel(sceneCards(), 390, 105)
+	key := sessionKey("s3")
+	tr := m.trails[key]
+	if len(tr.Prompts) == 0 {
+		t.Fatal("scene card has no prompts")
+	}
+	prompts := append([]journey.Prompt(nil), tr.Prompts...)
+	prompts[0].Text = "/kickoff qwen3vl\n\nGoal: find the gap\r\tin the vault"
+	tr.Prompts = prompts
+	m.trails[key] = tr
+	r := m.boardRows()[key]
+	for i, row := range m.boardCard(key, r, 100, 30) {
+		if strings.ContainsAny(row, "\n\r\t") {
+			t.Fatalf("row %d carries a control character: %q", i, row)
+		}
+		if w := lipgloss.Width(row); w != 100 {
+			t.Fatalf("row %d is %d cells, want 100: %q", i, w, ansi.Strip(row))
+		}
+	}
+}
+
+func TestClipDrawsControlCharactersAsSpaces(t *testing.T) {
+	if got := clip("a\nb\rc\td", 20); got != "a b c d" {
+		t.Errorf("clip = %q, want %q", got, "a b c d")
+	}
+}

@@ -218,12 +218,35 @@ func padLeft(s string, w int) string {
 	return strings.Repeat(" ", d) + s
 }
 
+// oneRow makes text safe for one row: a newline, carriage return, tab or
+// other control character is a space. lipgloss measures each of these as
+// zero cells, so a row that carried one was padded as if it fit, and the
+// terminal then broke the line or moved the cursor — the card's border and
+// every card beside it on that line were drawn out of place. ESC is kept:
+// it opens the styling a caller may already have put on the string.
+func oneRow(s string) string {
+	if !strings.ContainsFunc(s, isRowControl) {
+		return s
+	}
+	return strings.Map(func(r rune) rune {
+		if isRowControl(r) {
+			return ' '
+		}
+		return r
+	}, s)
+}
+
+func isRowControl(r rune) bool {
+	return r < 0x20 && r != 0x1b || r == 0x7f
+}
+
 // clip truncates plain text to w display runes, marking the cut with "…".
 // Content is truncated, never wrapped (SPEC §4).
 func clip(s string, w int) string {
 	if w <= 0 {
 		return ""
 	}
+	s = oneRow(s)
 	if lipgloss.Width(s) <= w {
 		return s
 	}

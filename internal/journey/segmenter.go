@@ -587,7 +587,11 @@ func (s *Segmenter) observeHandBack(from, report string, at time.Time) {
 // read as typed rather than as the tags it expands into.
 func promptText(ev transcript.Event) string {
 	if cmd, ok := transcript.SlashCommand(ev.Text); ok {
-		return cmd
+		// The args are whatever was typed after the command, and a kickoff
+		// often carries a pasted brief: "/kickoff qwen3vl\n\nGoal: …". Its
+		// newline reached the card row raw and split it across two
+		// terminal lines, tearing the band of cards it sat in.
+		return firstLine(cmd)
 	}
 	if _, body, ok := ev.AgentMessage(); ok {
 		return firstLine(body) // the message, not its tag (#399)
